@@ -3,26 +3,21 @@ cmake_minimum_required(VERSION 3.12)
 set(PATCH_VERSION "1" CACHE INTERNAL "Patch version")
 set(PROJECT_VERSION 0.0.${PATCH_VERSION})
 
-project(helloworld VERSION ${PROJECT_VERSION})
+project(ip_filter VERSION ${PROJECT_VERSION})
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(WITH_BOOST_TEST "Whether to build Boost test" ON)
 
-configure_file(version.h.in version.h)
 configure_file(ip_filter.tsv ip_filter.tsv COPYONLY)
 
+add_library(ip_filter_core ip_filter.cpp)
 add_executable(ip_filter main.cpp)
-add_library(helloworld lib.cpp)
-target_link_libraries(ip_filter PRIVATE helloworld)
+target_link_libraries(ip_filter PRIVATE ip_filter_core)
 
-set_target_properties(ip_filter helloworld PROPERTIES
+set_target_properties(ip_filter ip_filter_core PROPERTIES
     CXX_STANDARD 14
     CXX_STANDARD_REQUIRED ON
-)
-
-target_include_directories(helloworld
-    PUBLIC "${CMAKE_BINARY_DIR}"
 )
 
 if(WITH_BOOST_TEST)
@@ -34,34 +29,20 @@ if(WITH_BOOST_TEST)
         CXX_STANDARD_REQUIRED ON
     )
 
-    set_target_properties(test_version PROPERTIES
-        COMPILE_DEFINITIONS BOOST_TEST_DYN_LINK
-        INCLUDE_DIRECTORIES ${Boost_INCLUDE_DIR}
-    )
-
-    target_link_libraries(test_version
-        ${Boost_LIBRARIES}
-        helloworld
-    )
+    target_compile_definitions(test_version PRIVATE BOOST_TEST_DYN_LINK)
+    target_include_directories(test_version PRIVATE ${Boost_INCLUDE_DIR})
+    target_link_libraries(test_version PRIVATE ip_filter_core ${Boost_LIBRARIES})
 endif()
 
 if (MSVC)
     target_compile_options(ip_filter PRIVATE
         /W4
     )
-    target_compile_options(helloworld PRIVATE
-        /W4
-    )
     if(WITH_BOOST_TEST)
-        target_compile_options(test_version PRIVATE
-            /W4
-        )
+        target_compile_options(test_version PRIVATE /W4)
     endif()
 else ()
     target_compile_options(ip_filter PRIVATE
-        -Wall -Wextra -pedantic -Werror
-    )
-    target_compile_options(helloworld PRIVATE
         -Wall -Wextra -pedantic -Werror
     )
     if(WITH_BOOST_TEST)
@@ -82,5 +63,5 @@ include(CPack)
 
 if(WITH_BOOST_TEST)
     enable_testing()
-    add_test(test_version test_version)
+    add_test(NAME test_version COMMAND test_version)
 endif()
